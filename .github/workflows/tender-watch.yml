@@ -17,29 +17,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Check Tamil Nadu Tender Portal
+      - name: Diagnose TN Tender Portal HTTPS
         shell: bash
         run: |
-          set +e
+          echo "TENDRO PORTAL CONNECTION TEST"
+          echo "Testing IPv4 and TLS 1.2"
 
-          curl --http1.1 --tlsv1.2 \
+          curl -4 -v \
+            --tlsv1.2 --tls-max 1.2 \
             --connect-timeout 20 \
             --max-time 60 \
             -L \
             -A "Mozilla/5.0" \
-            -v \
             -o portal.html \
             -w "\nHTTP_STATUS=%{http_code}\nSIZE=%{size_download}\n" \
             https://tntenders.gov.in/
 
           RESULT=$?
-
           echo "CURL_EXIT_CODE=$RESULT"
 
           if [ "$RESULT" -eq 0 ]; then
-            echo "PORTAL_CONNECTION_SUCCESS"
+            echo "PORTAL_PAGE_RECEIVED"
             grep -i -A 15 "Latest Tenders" portal.html || true
           else
-            echo "PORTAL_CONNECTION_FAILED"
+            echo "HTTPS_CONNECTION_FAILED"
+            echo "TLS diagnostic:"
+            timeout 20 openssl s_client \
+              -connect tntenders.gov.in:443 \
+              -servername tntenders.gov.in \
+              -tls1_2 </dev/null 2>&1 | tail -30
+          fi
             exit "$RESULT"
           fi
