@@ -17,13 +17,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Diagnose TN Tender Portal HTTPS
+      - name: Check TN Tender Portal
         shell: bash
         run: |
-          echo "TENDRO PORTAL CONNECTION TEST"
+          echo "================================"
+          echo "TENDRO TENDER PORTAL CHECK"
+          echo "================================"
+
+          set +e
 
           curl -4 -v \
-            --tlsv1.2 --tls-max 1.2 \
+            --tlsv1.2 \
             --connect-timeout 20 \
             --max-time 60 \
             -L \
@@ -33,16 +37,24 @@ jobs:
             https://tntenders.gov.in/
 
           RESULT=$?
+
           echo "CURL_EXIT_CODE=$RESULT"
 
           if [ "$RESULT" -eq 0 ]; then
-            echo "PORTAL_PAGE_RECEIVED"
+            echo "PORTAL_CONNECTION_SUCCESS"
             grep -i -A 15 "Latest Tenders" portal.html || true
           else
-            echo "HTTPS_CONNECTION_FAILED"
+            echo "PORTAL_CONNECTION_FAILED"
+            echo "Checking TLS connection..."
+
             timeout 20 openssl s_client \
               -connect tntenders.gov.in:443 \
               -servername tntenders.gov.in \
               -tls1_2 </dev/null 2>&1 | tail -30
           fi
+
+          echo "================================"
+          echo "DIAGNOSTIC COMPLETED"
+          echo "================================"
+
           exit 0
