@@ -15,16 +15,31 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Check Government Tender Portal
+      - name: Check Tamil Nadu Tender Portal
+        shell: bash
         run: |
-          set -e
-          curl -fLsS --max-time 40 \
+          set +e
+
+          curl --http1.1 --tlsv1.2 \
+            --connect-timeout 20 \
+            --max-time 60 \
+            -L \
             -A "Mozilla/5.0" \
+            -v \
             -o portal.html \
-            -w "HTTP_STATUS=%{http_code}\nSIZE=%{size_download}\n" \
+            -w "\nHTTP_STATUS=%{http_code}\nSIZE=%{size_download}\n" \
             https://tntenders.gov.in/
 
-          echo "PORTAL_PAGE_RECEIVED"
-          grep -i -A 15 "Latest Tenders" portal.html || true
+          RESULT=$?
+
+          echo "CURL_EXIT_CODE=$RESULT"
+
+          if [ "$RESULT" -eq 0 ]; then
+            echo "PORTAL_CONNECTION_SUCCESS"
+            grep -i -A 15 "Latest Tenders" portal.html || true
+          else
+            echo "PORTAL_CONNECTION_FAILED"
+            exit "$RESULT"
+          fi
