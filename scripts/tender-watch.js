@@ -8,7 +8,7 @@ const db = admin.firestore();
 const API = "https://api.reclaim.city/tenders/v1/tenders";
 
 const STATIONS = [
-  "NCTPS", "NORTH CHENNAI THERMAL",
+  "NCTPS", "NCTPP", "NORTH CHENNAI THERMAL",
   "MTPS", "METTUR THERMAL",
   "TTPS", "TUTICORIN THERMAL",
   "VALLUR", "NEYVELI", "ENNORE",
