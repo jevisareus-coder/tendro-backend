@@ -190,7 +190,14 @@ async function main() {
       encodeURIComponent(query) + "&status=live&limit=100";
 
     while (url) {
-      const result = await getJson(url);
+      let result;
+
+      try {
+        result = await getJson(url);
+      } catch (error) {
+        console.error("API page skipped:", query, error.message);
+        break;
+      }
 
       for (const t of result.results || []) {
         if (!t.tender_id || seen.has(t.tender_id)) continue;
