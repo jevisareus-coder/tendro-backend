@@ -11,50 +11,26 @@ permissions:
 jobs:
   tender-watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Check TN Tender Portal
-        shell: bash
-        run: |
-          echo "================================"
-          echo "TENDRO TENDER PORTAL CHECK"
-          echo "================================"
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
 
-          set +e
+      - name: Install Firebase dependencies
+        run: npm ci --prefix functions
 
-          curl -4 -v \
-            --tlsv1.2 \
-            --connect-timeout 20 \
-            --max-time 60 \
-            -L \
-            -A "Mozilla/5.0" \
-            -o portal.html \
-            -w "\nHTTP_STATUS=%{http_code}\nSIZE=%{size_download}\n" \
-            https://tntenders.gov.in/
+      - name: Authenticate with Firebase
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}'
 
-          RESULT=$?
-
-          echo "CURL_EXIT_CODE=$RESULT"
-
-          if [ "$RESULT" -eq 0 ]; then
-            echo "PORTAL_CONNECTION_SUCCESS"
-            grep -i -A 15 "Latest Tenders" portal.html || true
-          else
-            echo "PORTAL_CONNECTION_FAILED"
-            echo "Checking TLS connection..."
-
-            timeout 20 openssl s_client \
-              -connect tntenders.gov.in:443 \
-              -servername tntenders.gov.in \
-              -tls1_2 </dev/null 2>&1 | tail -30
-          fi
-
-          echo "================================"
-          echo "DIAGNOSTIC COMPLETED"
-          echo "================================"
-
-          exit 0
+      - name: Run TENDRO Tender Watch
+        env:
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        run: node scripts/tender-watch.js
