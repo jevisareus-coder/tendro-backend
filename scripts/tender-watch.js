@@ -53,6 +53,16 @@ function matchesStation(t) {
     p["Location"]
   ].join(" ").toUpperCase();
 
+  const excluded = [
+    "TOWN PANCHAYAT",
+    "VILLAGE PANCHAYAT",
+    "PANCHAYAT UNION",
+    "MUNICIPALITY",
+    "RURAL DEVELOPMENT"
+  ];
+
+  if (excluded.some(x => text.includes(x))) return false;
+
   return STATIONS.some(s => text.includes(s));
 }
 
