@@ -25,6 +25,16 @@ jobs:
       - name: Install Firebase dependencies
         run: npm ci --prefix functions
 
+      - name: Verify Firebase Secret
+        env:
+          FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$FIREBASE_SECRET" ]; then
+            echo "::error::Firebase Secret is missing"
+            exit 1
+          fi
+          echo "Firebase Secret is available"
+
       - name: Authenticate with Firebase
         uses: google-github-actions/auth@v2
         with:
