@@ -1,3 +1,4 @@
+
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const https = require("https");
@@ -25,11 +26,14 @@ function getJson(url) {
       headers: { "User-Agent": "TENDRO/1.0" }
     }, res => {
       let data = "";
+
       res.on("data", chunk => data += chunk);
+
       res.on("end", () => {
         if (res.statusCode !== 200) {
           return reject(new Error("HTTP " + res.statusCode));
         }
+
         try {
           resolve(JSON.parse(data));
         } catch (e) {
@@ -42,6 +46,7 @@ function getJson(url) {
 
 function matchesStation(t) {
   const p = t.portal_fields || {};
+
   const text = [
     t.title,
     t.short_name,
@@ -61,13 +66,16 @@ function matchesStation(t) {
     "RURAL DEVELOPMENT"
   ];
 
-  if (excluded.some(x => text.includes(x))) return false;
+  if (excluded.some(x => text.includes(x))) {
+    return false;
+  }
 
   return STATIONS.some(s => text.includes(s));
 }
 
 async function sendNewTenderNotification(tender) {
   const users = await db.collection("users").get();
+
   let tokens = [];
 
   for (const user of users.docs) {
@@ -75,6 +83,7 @@ async function sendNewTenderNotification(tender) {
 
     for (const doc of tokenDocs.docs) {
       const token = doc.data().token;
+
       if (typeof token === "string" && token.length > 0) {
         tokens.push(token);
       }
@@ -94,13 +103,15 @@ async function sendNewTenderNotification(tender) {
   for (let i = 0; i < tokens.length; i += 500) {
     const batch = tokens.slice(i, i + 500);
 
+    // DATA-ONLY FCM MESSAGE.
+    // TendroMessagingService creates the Android notification.
     const response = await admin.messaging().sendEachForMulticast({
       tokens: batch,
-      notification: {
-        title: "New TENDRO Tender",
-        body: String(tender.title || "New Tamil Nadu tender").substring(0, 150)
-      },
       data: {
+        title: "New TENDRO Tender",
+        tenderTitle: String(
+          tender.title || "New Tamil Nadu tender"
+        ).substring(0, 150),
         tenderId: String(tender.tenderId || ""),
         source: String(tender.source || ""),
         tenderUrl: String(tender.tenderUrl || "")
@@ -124,6 +135,7 @@ async function saveTender(t) {
   const p = detail.portal_fields || {};
 
   const tenderId = String(detail.tender_id || t.tender_id);
+
   if (!tenderId) return;
 
   const docId = crypto.createHash("sha256")
@@ -151,12 +163,14 @@ async function saveTender(t) {
     tenderUrl: detail.page_url || "",
     officialPortal: "https://tntenders.gov.in/",
     source: "TN_TENDERS_ARCHIVE",
+
     documents: (detail.documents || []).map(d => ({
       filename: d.filename || "",
       section: d.section || "",
       downloadUrl: d.download_url || "",
       viewUrl: d.view_url || ""
     })),
+
     updatedAt: admin.firestore.FieldValue.serverTimestamp()
   };
 
@@ -175,11 +189,15 @@ async function saveTender(t) {
 
       if (sent) {
         await ref.update({
-          notificationSentAt: admin.firestore.FieldValue.serverTimestamp()
+          notificationSentAt:
+            admin.firestore.FieldValue.serverTimestamp()
         });
       }
     } catch (error) {
-      console.error("FCM notification failed:", error.message);
+      console.error(
+        "FCM notification failed:",
+        error.message
+      );
     }
   } else {
     console.log("Updated:", tenderId);
@@ -197,7 +215,8 @@ async function main() {
     "Vallur", "Neyveli", "Udangudi"
   ]) {
     let url = API + "?q=" +
-      encodeURIComponent(query) + "&status=live&limit=100";
+      encodeURIComponent(query) +
+      "&status=live&limit=100";
 
     while (url) {
       let result;
@@ -205,21 +224,34 @@ async function main() {
       try {
         result = await getJson(url);
       } catch (error) {
-        console.error("API page skipped:", query, error.message);
+        console.error(
+          "API page skipped:",
+          query,
+          error.message
+        );
         break;
       }
 
       for (const t of result.results || []) {
-        if (!t.tender_id || seen.has(t.tender_id)) continue;
+        if (!t.tender_id || seen.has(t.tender_id)) {
+          continue;
+        }
+
         seen.add(t.tender_id);
 
-        if (!matchesStation(t)) continue;
+        if (!matchesStation(t)) {
+          continue;
+        }
 
         try {
           await saveTender(t);
           saved++;
         } catch (e) {
-          console.error("Tender error:", t.tender_id, e.message);
+          console.error(
+            "Tender error:",
+            t.tender_id,
+            e.message
+          );
         }
       }
 
